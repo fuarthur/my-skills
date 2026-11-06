@@ -1,0 +1,4 @@
+interface:
+  display_name: "Check Computer Health"
+  short_description: "Read-only checks of local development and system health"
+  default_prompt: "Use $check-computer-health to inspect this computer's development tools, storage, startup items, and accessible error logs, then save a dated report with evidence and limitations."
