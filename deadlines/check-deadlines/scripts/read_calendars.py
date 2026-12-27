@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_EVENTS = 10000
+BASIS_PROPERTY = "X-DEADLINE-TIMEZONE-BASIS"
 
 
 class SourceError(Exception):
@@ -93,12 +94,12 @@ def extract_candidates(payload, source, start, end, display_zone):
     # X-WR conversion rewrites even UTC recurrence anchors into local wall time.
     # Preserve aware instants; use the calendar zone only for floating values.
     cal.pop("X-WR-TIMEZONE", None)
-    bases = {}
     for component in cal.walk("VEVENT"):
         if not component.get("UID") or not component.get("DTSTART"):
             raise SourceError("event_missing_uid_or_start")
         dt = component.decoded("DTSTART")
-        bases[str(component["UID"])] = (
+        # Recurrence expansion copies event properties but replaces DTSTART.
+        component[BASIS_PROPERTY] = (
             floating_basis if isinstance(dt, datetime) and dt.tzinfo is None else "event"
         )
         for prop, params in temporal_properties(component):
@@ -149,7 +150,7 @@ def extract_candidates(payload, source, start, end, display_zone):
             "source_id": source["id"], "source_label": source["label"],
             "uid": uid, "title": str(component.get("SUMMARY", "(untitled)")),
             "due": display_due, "due_original": due.isoformat(), "precision": precision,
-            "timezone_basis": bases.get(uid, "event"), "url": link,
+            "timezone_basis": component[BASIS_PROPERTY], "url": link,
             "submission_status": "unknown",
         })
     warnings = ["vtodo_requires_separate_reader"] if cal.walk("VTODO") else []

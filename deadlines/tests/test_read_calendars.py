@@ -92,6 +92,19 @@ class CalendarReaderTests(unittest.TestCase):
         self.assertEqual(row["due"], "2026-10-25T23:00:00-05:00")
         self.assertEqual(row["timezone_basis"], "source_timezone")
 
+    def test_recurring_exception_keeps_its_own_timezone_basis_in_either_order(self):
+        series = event("reading", ":20261025T090000", "RRULE:FREQ=DAILY;COUNT=3")
+        moved = event("reading", ":20261026T180000Z", "RECURRENCE-ID:20261026T090000")
+        for events in [(series, moved), (moved, series)]:
+            with self.subTest(exception_first=events[0] == moved):
+                source = self.source(calendar(*events), timezone="America/New_York")
+                rows = self.run_reader([source])["candidates"]
+                self.assertEqual([(r["due"], r["timezone_basis"]) for r in rows], [
+                    ("2026-10-25T08:00:00-05:00", "source_timezone"),
+                    ("2026-10-26T13:00:00-05:00", "event"),
+                    ("2026-10-27T08:00:00-05:00", "source_timezone"),
+                ])
+
     def test_unknown_explicit_timezone_is_not_silently_replaced(self):
         source = self.source(calendar(event("unknown", ";TZID=Imaginary/Moon:20261026T120000")))
         result = self.run_reader([source])
